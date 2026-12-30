@@ -30,27 +30,47 @@ export function Letter({ list, index, t, lang, onStep, onClose }) {
   const d = list[index];
   const [raw, setRaw] = useState(false);
   useEsc(onClose);
+  const arrow = "h-8 w-10 rounded-full bg-white/15 text-xl leading-none hover:bg-white/30";
   return (
-    <motion.article key={d.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="overflow-hidden rounded-3xl bg-white text-slate-800 shadow-2xl">
-      <div className="relative h-32">
-        <img src={d.photo} alt="" className="h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-indigo-950/80 to-transparent" />
-        <h2 className="absolute bottom-2 left-4 text-xl font-extrabold text-white">{cityName(d.city, lang)}</h2>
-        <button onClick={onClose} aria-label={t.close} className="absolute right-2 top-2 h-8 w-8 rounded-full bg-white/90 text-indigo-700"><CloseIcon size={12} /></button>
-      </div>
-      <div className="px-4 pb-3 pt-2">
-        <div className="flex items-center text-xs font-bold" style={{ color: moods[d.mood] }}><Pin mood={d.mood} />{t[d.mood]}</div>
-        <p className="max-h-28 overflow-y-auto whitespace-pre-wrap break-words text-sm leading-relaxed">{raw ? d.text : textOf(d, lang)}</p>
-        <div className="mt-2 flex justify-between gap-2 text-xs text-slate-500">
-          {d.i18n && d.lang !== lang ? <button className="font-semibold text-indigo-600" onClick={() => setRaw(!raw)}>{raw ? t.translated : t.original}</button> : <span />}
-          <span>{d.sender || t.anon}</span>
+    <motion.article key={d.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="rounded-[1.75rem] bg-gradient-to-br from-indigo-500 to-indigo-900 p-2 text-white shadow-2xl ring-1 ring-white/30">
+      <header className="flex items-center gap-1 px-1 pb-1">
+        <Pin mood={d.mood} />
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-lg font-extrabold leading-tight">{cityName(d.city, lang)}</h2>
+          <p className="text-xs text-indigo-100">{t[d.mood]}</p>
         </div>
-        {list.length > 1 && <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2 text-sm font-bold text-indigo-600">
-          <button aria-label="‹" className="px-4 text-xl" onClick={() => onStep(-1)}>‹</button>
-          <span>{index + 1} / {list.length}</span>
-          <button aria-label="›" className="px-4 text-xl" onClick={() => onStep(1)}>›</button>
-        </div>}
+        <button onClick={onClose} aria-label={t.close} className="h-8 w-8 rounded-full bg-white text-indigo-700"><CloseIcon size={12} /></button>
+      </header>
+      <div className="rounded-3xl bg-white p-3 text-slate-800">
+        <div className="h-28 overflow-hidden rounded-2xl bg-indigo-100">
+          <img src={d.photo} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/default-letter.svg"; }} />
+        </div>
+        <p className="mt-2 max-h-[84px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7" style={{ backgroundImage: "repeating-linear-gradient(transparent 0 27px,#e0e7ff 27px 28px)", backgroundAttachment: "local" }}>{raw ? d.text : textOf(d, lang)}</p>
+        <div className="mt-2 flex items-center justify-between gap-2 text-xs">
+  <div className="flex items-center gap-2">
+    {d.i18n && d.lang !== lang && (
+      <button className="font-semibold text-indigo-600" onClick={() => setRaw(!raw)}>
+        {raw ? t.translated : t.original}
+      </button>
+    )}
+    {d.created_at && (
+      <span className="text-[11px] text-slate-400">
+        {new Date(d.created_at).toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })}
+      </span>
+    )}
+  </div>
+  <span className="truncate font-bold italic text-slate-600">{d.sender || t.anon}</span>
+</div>
       </div>
+      {list.length > 1 && <div className="flex items-center justify-between px-1 pt-2 text-sm font-bold">
+        <button aria-label="‹" className={arrow} onClick={() => onStep(-1)}>‹</button>
+        <span>{index + 1} / {list.length}</span>
+        <button aria-label="›" className={arrow} onClick={() => onStep(1)}>›</button>
+      </div>}
     </motion.article>
   );
 }
@@ -81,10 +101,7 @@ export function Explore({ list, t, lang, onOpen }) {
       <ul className="grid gap-3 md:grid-cols-2">
         {list.map((l) => <li key={l.id}><button onClick={() => onOpen(l)} className="flex w-full gap-3 rounded-2xl border border-indigo-100 p-2 text-left transition hover:border-indigo-400">
           <img src={l.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center justify-between font-bold">{cityName(l.city, lang)}<Pin mood={l.mood} /></span>
-            <span className="line-clamp-2 text-sm text-slate-500">{textOf(l, lang)}</span>
-          </span>
+          
         </button></li>)}
       </ul>
     </div>
