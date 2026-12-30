@@ -1,0 +1,2 @@
+export const SearchIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7" strokeWidth="2.4" /><path d="m16.500 16.500 4.500 4.500" strokeWidth="4" /></svg>;
+export const CloseIcon = ({ size = 16 }) => <svg className="mx-auto" width={size} height={size} viewBox="0 0 24 24" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true"><path d="M4 4l16 16M20 4 4 20" /></svg>;
