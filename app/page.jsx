@@ -1,6 +1,6 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
 import { dict, moods, cityName } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +10,7 @@ import CityInput, { findCities } from "@/components/CityInput";
 import { SearchIcon, CloseIcon } from "@/components/Icons";
 import Select from "@/components/Select";
 import { Sheet, Letter, WriteForm, About, Explore, ReadLetter } from "@/components/Modals";
+import ResultPopup from "@/components/ResultPopup";
 
 const GlobeView = dynamic(() => import("@/components/Globe"), { ssr: false, loading: () => <div className="aspect-square" /> });
 const norm = (s) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -27,6 +28,8 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const t = dict[lang];
   const [scrolled, setScrolled] = useState(false);
+  const [result, setResult] = useState(null);
+  const sending = useRef(false);
 
   // Navbar mobile diberi latar setelah halaman digulir
   useEffect(() => {
@@ -97,6 +100,9 @@ export default function Home() {
 
   // Simpan surat baru ke Supabase lalu tampilkan di globe
   const save = async (d) => {
+    if (sending.current) return; // cegah kirim dobel
+    sending.current = true;
+    setResult(null);
     // Hapus id lokal sementara kalau ada, biar id dibuat otomatis oleh Supabase
     const { id, ...payload } = d;
     const { data, error } = await supabase
@@ -104,10 +110,11 @@ export default function Home() {
       .insert([payload])
       .select()
       .single();
+    sending.current = false;
 
     if (error) {
       console.error("Gagal menyimpan surat ke Supabase:", error);
-      alert("Gagal menyimpan surat: " + error.message);
+      setResult({ ok: false, d });
       return;
     }
 
@@ -117,7 +124,7 @@ export default function Home() {
     setMood("");
     open(saved, all);
     // Jeda sebentar supaya kartu baru sempat tampil sebelum pop up
-    setTimeout(() => alert(t.saved), 400);
+    setTimeout(() => setResult({ ok: true, d: saved }), 400);
   };
 
   const go = (type) => { close(); setMenu(false); setModal({ type }); };
@@ -170,6 +177,13 @@ export default function Home() {
             {modal.type === "about" && <About t={t} onWrite={() => go("write")} />}
             {modal.type === "explore" && <Explore list={shown.slice(0, 10)} t={t} lang={lang} onOpen={(l) => open(l)} />}
           </Sheet>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {result && (
+          <ResultPopup ok={result.ok} city={result.d.city} lang={lang} closeLabel={t.close} onClose={() => setResult(null)}
+            onAction={() => (result.ok ? setResult(null) : save(result.d))} />
         )}
       </AnimatePresence>
     </main>
