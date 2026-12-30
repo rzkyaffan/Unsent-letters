@@ -4,7 +4,9 @@ import { createPortal } from "react-dom";
 import Globe from "react-globe.gl";
 import { moods, pinSvg } from "@/lib/data";
 
-export default function GlobeView({ pins, focus, onSelect, popup }) {
+const TEXTURE = "https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg";
+
+export default function GlobeView({ pins, focus, onSelect, popup, onReady }) {
   const box = useRef(null), globe = useRef(null), card = useRef(null), select = useRef(onSelect);
   const [size, setSize] = useState(0);
   const [ready, setReady] = useState(false);
@@ -25,6 +27,15 @@ export default function GlobeView({ pins, focus, onSelect, popup }) {
     globe.current.pointOfView({ lat: focus.lat, lng: focus.lng, altitude: 1.7 }, 1200);
     if (innerWidth < 768) scrollTo({ top: 0, behavior: "smooth" });
   }, [focus, ready]);
+
+  // Beri tahu halaman setelah tekstur bumi selesai diunduh
+  useEffect(() => {
+    if (!ready) return;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = img.onerror = () => onReady?.();
+    img.src = TEXTURE;
+  }, [ready]);
 
   // Popup mengikuti posisi pin di layar
   useEffect(() => {
@@ -62,7 +73,7 @@ export default function GlobeView({ pins, focus, onSelect, popup }) {
   return (
     <div ref={box} className="aspect-square w-full cursor-grab">
       {size > 0 && <Globe ref={globe} width={size} height={size} backgroundColor="rgba(0,0,0,0)"
-        globeImageUrl="https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg"
+        globeImageUrl={TEXTURE}
         atmosphereColor="#c7d2fe" atmosphereAltitude={0.12}
         htmlElementsData={pins} htmlElement={pin} htmlAltitude={0.04}
         onGlobeReady={() => { globe.current.pointOfView({ lat: 0, lng: 110, altitude: 1.7 }); setReady(true); }} />}

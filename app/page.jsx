@@ -2,7 +2,9 @@
 import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { dict, moods, seed, cityName } from "@/lib/data";
+import { dict, moods, cityName } from "@/lib/data";
+import { supabase } from "@/lib/supabase";
+import Skeleton from "@/components/Skeleton";
 import Logo from "@/components/Logo";
 import CityInput, { findCities } from "@/components/CityInput";
 import { SearchIcon, CloseIcon } from "@/components/Icons";
@@ -14,7 +16,7 @@ const norm = (s) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u0
 
 export default function Home() {
   const [lang, setLang] = useState("en");
-  const [letters, setLetters] = useState(seed);
+  const [letters, setLetters] = useState([]);
   const [query, setQuery] = useState("");
   const [mood, setMood] = useState("");
   const [focus, setFocus] = useState(null);
@@ -22,10 +24,30 @@ export default function Home() {
   const [miss, setMiss] = useState(false);
   const [menu, setMenu] = useState(false);
   const [view, setView] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   const t = dict[lang];
 
+  // Jangan tertahan di skeleton kalau globe gagal dimuat
+  useEffect(() => { const wait = setTimeout(() => setLoaded(true), 10000); return () => clearTimeout(wait); }, []);
   useEffect(() => { if (navigator.language.toLowerCase().startsWith("id")) setLang("id"); }, []);
   useEffect(() => { document.documentElement.lang = lang === "jp" ? "ja" : lang; }, [lang]);
+
+  // Ambil semua surat dari Supabase saat halaman pertama kali dibuka
+  useEffect(() => {
+    const fetchLetters = async () => {
+      const { data, error } = await supabase
+        .from("letters")
+        .select("*")
+        .order("id", { ascending: false });
+
+      if (error) {
+        console.error("Gagal ambil surat dari Supabase:", error);
+        return;
+      }
+      if (data) setLetters(data);
+    };
+    fetchLetters();
+  }, []);
 
   const shown = letters.filter((l) => !mood || l.mood === mood).sort((a, b) => b.id - a.id);
   // Surat yang berdekatan digabung jadi satu pin berisi jumlah
@@ -63,7 +85,30 @@ export default function Home() {
       first ? visit(first) : setMiss(true);
     } catch { setMiss(true); }
   };
-  const save = (d) => { const all = [d, ...letters]; setLetters(all); setMood(""); open(d, all); };
+
+  // Simpan surat baru ke Supabase lalu tampilkan di globe
+  const save = async (d) => {
+    // Hapus id lokal sementara kalau ada, biar id dibuat otomatis oleh Supabase
+    const { id, ...payload } = d;
+    const { data, error } = await supabase
+      .from("letters")
+      .insert([payload])
+      .select()
+      .single();
+
+    if (error) {
+      console.error("Gagal menyimpan surat ke Supabase:", error);
+      alert("Gagal menyimpan surat: " + error.message);
+      return;
+    }
+
+    const saved = data || d;
+    const all = [saved, ...letters];
+    setLetters(all);
+    setMood("");
+    open(saved, all);
+  };
+
   const go = (type) => { close(); setMenu(false); setModal({ type }); };
   const links = ["explore", "about", "write"].map((k) => <button key={k} onClick={() => go(k)} className="py-1 text-left font-medium hover:underline">{t[k]}</button>);
   const langs = <div className="flex w-max rounded-full bg-indigo-950/50 p-1 backdrop-blur">
@@ -73,6 +118,7 @@ export default function Home() {
 
   return (
     <main className="relative flex min-h-dvh flex-col overflow-x-clip md:block md:h-dvh md:min-h-[600px] md:overflow-hidden">
+      {!loaded && <Skeleton />}
       <nav className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 text-sm md:px-10">
         <Logo />
         <div className="hidden gap-6 md:flex">{links}</div>
@@ -100,7 +146,7 @@ export default function Home() {
       </section>
 
       <div className="order-1 mx-auto -mt-4 w-full max-w-[440px] md:max-w-none md:absolute md:right-[-18vh] md:top-1/2 md:ml-0 md:mt-0 md:w-[min(120vh,70vw)] md:-translate-y-1/2">
-        <GlobeView pins={pins} focus={focus} onSelect={(p) => open(p)}
+        <GlobeView onReady={() => setLoaded(true)} pins={pins} focus={focus} onSelect={(p) => open(p)}
           popup={view && <Letter lang={lang} list={view.list} index={view.index} t={t} onStep={step} onClose={close} />} />
       </div>
 

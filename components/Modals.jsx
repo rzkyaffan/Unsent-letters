@@ -67,7 +67,7 @@ export function About({ t, onWrite }) {
         <ul className="my-6">
           {[["love", t.how1], ["memories", t.how2], ["gratitude", t.how3]].map(([m, x]) => <li key={m} className="flex items-center gap-4 border-b border-dashed border-indigo-200 py-3 text-sm font-semibold"><Pin mood={m} />{x}</li>)}
         </ul>
-        <button onClick={onWrite} className="rounded-full bg-indigo-600 px-8 py-3 font-semibold text-white">{t.write}</button>
+        <button onClick={onWrite} className="block w-full rounded-full bg-indigo-600 py-3 text-center font-semibold text-white">{t.write}</button>
       </div>
     </div>
   );
