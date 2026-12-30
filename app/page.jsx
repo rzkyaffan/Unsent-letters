@@ -6,6 +6,7 @@ import { dict, moods, cityName } from "@/lib/data";
 import { supabase } from "@/lib/supabase";
 import Skeleton from "@/components/Skeleton";
 import Logo from "@/components/Logo";
+import Clouds from "@/components/Clouds";
 import CityInput, { findCities } from "@/components/CityInput";
 import { SearchIcon, CloseIcon } from "@/components/Icons";
 import Select from "@/components/Select";
@@ -62,16 +63,17 @@ export default function Home() {
   }, []);
 
   const shown = letters.filter((l) => !mood || l.mood === mood).sort((a, b) => b.id - a.id);
-  // Surat yang berdekatan digabung jadi satu pin berisi jumlah
-  const near = (a, b) => Math.abs(a.lat - b.lat) < 2.5 && Math.abs(a.lng - b.lng) < 2.5;
+  const near = (a, b, d) => Math.abs(a.lat - b.lat) < d && Math.abs(a.lng - b.lng) < d;
+  // Satu pin per kota: nama sama dan berdekatan, atau titiknya nyaris sama (beda ejaan/bahasa)
+  const sameCity = (a, b) => near(a, b, 0.1) || (near(a, b, 2.5) && norm(a.city) === norm(b.city));
   const groups = [];
   shown.forEach((l) => {
-    const g = groups.find((x) => near(x[0], l));
+    const g = groups.find((x) => sameCity(x[0], l));
     g ? g.push(l) : groups.push([l]);
   });
   const pins = groups.map((g) => ({ ...g[0], count: g.length }));
   const open = (d, all = shown) => {
-    const list = all.filter((l) => near(l, d));
+    const list = all.filter((l) => sameCity(l, d));
     setView({ list, index: list.findIndex((l) => l.id === d.id) });
     setFocus({ lat: d.lat, lng: d.lng }); setModal(null); setMiss(false);
   };
@@ -83,7 +85,7 @@ export default function Home() {
   };
   // Terbang ke kota mana pun; buka surat kalau ada di sekitarnya
   const visit = (c) => {
-    const hit = shown.find((l) => near(l, c));
+    const hit = shown.find((l) => sameCity(l, c));
     if (hit) return open(hit);
     setView(null); setFocus({ lat: c.lat, lng: c.lng }); setMiss(true);
   };
@@ -136,6 +138,7 @@ export default function Home() {
 
   return (
     <main className="relative flex min-h-dvh flex-col overflow-x-clip md:block md:h-dvh md:min-h-[600px] md:overflow-hidden">
+      <Clouds />
       {!loaded && <Skeleton />}
       <nav className={`sticky top-0 z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4 text-sm transition-colors md:relative md:px-10 md:py-5 ${scrolled || menu ? "max-md:bg-indigo-900/90 max-md:shadow-lg max-md:backdrop-blur" : ""}`}>
         <Logo />
@@ -182,7 +185,7 @@ export default function Home() {
 
       <AnimatePresence>
         {result && (
-          <ResultPopup ok={result.ok} city={result.d.city} lang={lang} closeLabel={t.close} onClose={() => setResult(null)}
+          <ResultPopup ok={result.ok} city={result.d.city} at={result.d.created_at} lang={lang} closeLabel={t.close} onClose={() => setResult(null)}
             onAction={() => (result.ok ? setResult(null) : save(result.d))} />
         )}
       </AnimatePresence>

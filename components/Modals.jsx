@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { moods, pinSvg, cityName, textOf } from "@/lib/data";
+import { moods, pinSvg, cityName, textOf, formatDate } from "@/lib/data";
 import Logo from "./Logo";
 import Select from "./Select";
 import CityInput from "./CityInput";
@@ -14,8 +14,6 @@ const useEsc = (fn) => useEffect(() => {
   return () => removeEventListener("keydown", esc);
 }, [fn]);
 
-const LOCALES = { id: "id-ID", en: "en-GB", jp: "ja-JP", es: "es-ES" };
-const formatDate = (value, lang) => new Date(value).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short", year: "numeric" });
 const fallback = (e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/default-letter.svg"; };
 const ruled = { backgroundImage: "repeating-linear-gradient(transparent 0 27px,#e0e7ff 27px 28px)" };
 
@@ -147,8 +145,8 @@ export function Explore({ list, t, lang, onOpen }) {
                   </span>
                 </span>
                 <span className="mt-1.5 line-clamp-2 break-words text-sm text-slate-600">{textOf(l, lang)}</span>
-                <span className="mt-auto flex items-center justify-between gap-2 pt-2 text-[11px]">
-                  <span className="shrink-0 text-slate-400">{l.created_at && formatDate(l.created_at, lang)}</span>
+                <span className="mt-auto flex items-center flex-wrap justify-between gap-x-2 pt-2 text-[11px]">
+                  <span className="text-slate-400">{l.created_at && formatDate(l.created_at, lang)}</span>
                   <span className="truncate font-bold italic text-slate-600">{l.sender || t.anon}</span>
                 </span>
               </span>

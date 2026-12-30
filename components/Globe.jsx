@@ -22,9 +22,14 @@ export default function GlobeView({ pins, focus, onSelect, popup, onReady }) {
     if (!ready) return;
     const c = globe.current.controls();
     c.autoRotate = !focus && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    c.autoRotateSpeed = 0.5; c.minDistance = 265; c.maxDistance = 420;
-    if (!focus) return;
-    globe.current.pointOfView({ lat: focus.lat, lng: focus.lng, altitude: 1.7 }, 1200);
+    c.autoRotateSpeed = 0.5; c.minDistance = 125; c.maxDistance = 420;
+    if (!focus) {
+      if (globe.current.pointOfView().altitude < 1.6) globe.current.pointOfView({ altitude: 1.7 }, 800);
+      return;
+    }
+    // Kalau ada pin kota lain di dekatnya, zoom lebih dekat supaya terpisah
+    const crowded = pins.some((p) => { const d = Math.hypot(p.lat - focus.lat, p.lng - focus.lng); return d > 0.1 && d < 3; });
+    globe.current.pointOfView({ lat: focus.lat, lng: focus.lng, altitude: crowded ? 0.3 : 1.7 }, 1200);
     if (innerWidth < 768) scrollTo({ top: 0, behavior: "smooth" });
   }, [focus, ready]);
 
@@ -71,7 +76,7 @@ export default function GlobeView({ pins, focus, onSelect, popup, onReady }) {
   };
 
   return (
-    <div ref={box} className="aspect-square w-full cursor-grab">
+    <div ref={box} className="aspect-square w-full cursor-grab [clip-path:circle(50%)]">
       {size > 0 && <Globe ref={globe} width={size} height={size} backgroundColor="rgba(0,0,0,0)"
         globeImageUrl={TEXTURE}
         atmosphereColor="#c7d2fe" atmosphereAltitude={0.12}

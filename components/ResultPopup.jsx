@@ -1,7 +1,7 @@
 "use client";
 import { useEffect } from "react";
 import { motion } from "framer-motion";
-import { cityName } from "@/lib/data";
+import { cityName, formatDate } from "@/lib/data";
 import { CloseIcon } from "./Icons";
 
 // judul, sorotan, penjelasan, tombol
@@ -12,7 +12,7 @@ const copy = {
   es: { ok: ["Tu carta", "ya está publicada", "Su pin ya está en el globo. Quizá alguien necesite leerla.", "Ver mi carta"], fail: ["Tu carta", "no se envió", "Revisa tu conexión e inténtalo de nuevo. El formulario sigue completo.", "Reintentar"] },
 };
 
-export default function ResultPopup({ ok, city, lang, closeLabel, onAction, onClose }) {
+export default function ResultPopup({ ok, city, at, lang, closeLabel, onAction, onClose }) {
   const [title, accent, desc, action] = copy[lang][ok ? "ok" : "fail"];
   useEffect(() => {
     const esc = (e) => { if (e.key !== "Escape") return; e.stopPropagation(); onClose(); };
@@ -20,28 +20,34 @@ export default function ResultPopup({ ok, city, lang, closeLabel, onAction, onCl
     return () => removeEventListener("keydown", esc, true);
   }, [onClose]);
 
+  const ink = ok ? "text-indigo-700" : "text-pink-700";
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex items-center justify-center bg-indigo-950/60 p-4 backdrop-blur-sm">
-      <motion.div role="alertdialog" aria-modal="true" aria-labelledby="result-title" initial={{ scale: 0.95 }} animate={{ scale: 1 }} className="relative grid max-h-[90dvh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-3 text-indigo-950 shadow-2xl md:grid-cols-[5fr_6fr]">
-        <div aria-hidden="true" className={`grid min-h-[170px] place-items-center rounded-2xl bg-gradient-to-br md:min-h-[270px] ${ok ? "from-indigo-300 via-indigo-600 to-indigo-950" : "from-pink-300 via-pink-500 to-purple-950"}`}>
-          <svg viewBox="0 0 220 170" className="w-1/2 drop-shadow-[0_0_18px_rgba(199,210,254,.6)] md:w-4/5">
-            <rect x="20" y="40" width="180" height="115" rx="24" fill="#eef2ff" />
-            <path d="M28 52L98 106q12 9 24 0l70-54" fill="none" stroke="#818cf8" strokeWidth="9" strokeLinecap="round" />
-            <circle cx="190" cy="42" r="26" fill={ok ? "#ffb020" : "#c9245c"} stroke="#fff" strokeWidth="5" />
-            <path d={ok ? "M178 43l8 8 16-17" : "M190 29v15M190 55v1"} fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-[60] flex items-center justify-center bg-indigo-950/70 p-4 backdrop-blur-sm">
+      <motion.div role="alertdialog" aria-modal="true" aria-labelledby="result-title" initial={{ y: 30, scale: 0.96 }} animate={{ y: 0, scale: 1 }} className="relative max-h-[92dvh] w-full max-w-sm overflow-y-auto rounded-[2rem] p-2 text-center text-indigo-950 shadow-2xl"
+        style={{ background: "repeating-linear-gradient(-45deg,#ff5d8f 0 12px,#fff 12px 20px,#6366f1 20px 32px,#fff 32px 40px)" }}>
+        <div className="rounded-[1.6rem] bg-white px-6 pb-6">
+          {/* Surat keluar dari amplop; kalau gagal, tetap terselip */}
+          <svg aria-hidden="true" viewBox="0 0 240 170" className="mx-auto w-56 pt-5">
+            <path d="M30 75L120 20l90 55z" fill="#c7d2fe" />
+            <motion.g initial={{ y: 45 }} animate={{ y: ok ? 0 : 35 }} transition={{ delay: 0.25, type: "spring", damping: 14 }}>
+              <rect x="50" y="32" width="140" height="105" rx="8" fill="#fff" stroke="#c7d2fe" strokeWidth="2" />
+              <path d="M66 54h70M66 68h108M66 82h90" stroke="#a5b4fc" strokeWidth="5" strokeLinecap="round" />
+            </motion.g>
+            <path d="M30 75l90 55 90-55v80a10 10 0 01-10 10H40a10 10 0 01-10-10z" fill="#818cf8" />
+            <path d="M32 163l74-48q14-9 28 0l74 48" fill="#6366f1" />
+            <circle cx="120" cy="130" r="17" fill={ok ? "#ff5d8f" : "#9d174d"} />
+            <path d={ok ? "M120 138c-12-8-10-17-4-17q3 0 4 4 1-4 4-4c6 0 8 9-4 17z" : "M120 121v11M120 139v.5"} fill={ok ? "#fff" : "none"} stroke="#fff" strokeWidth={ok ? 0 : 4} strokeLinecap="round" />
           </svg>
+          {/* Cap pos: kota dan waktu terbit */}
+          <motion.div initial={{ scale: 1.8, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: -6 }} transition={{ delay: 0.55 }} className={`mx-auto mt-4 w-max max-w-full rounded-2xl border-2 border-dashed border-current px-5 py-2 ${ink}`}>
+            <p className="break-words text-base font-extrabold">{cityName(city, lang)}</p>
+            {ok && at && <time dateTime={at} className="block text-xs tabular-nums">{formatDate(at, lang)}</time>}
+          </motion.div>
+          <h2 id="result-title" className="mt-5 text-2xl font-extrabold leading-tight">{title} {accent}</h2>
+          <p className="mt-2 text-sm leading-relaxed text-slate-500">{desc}</p>
+          <button autoFocus onClick={onAction} className={`mt-5 w-full rounded-full py-3.5 text-sm font-bold text-white ${ok ? "bg-indigo-600 hover:bg-indigo-700" : "bg-pink-700 hover:bg-pink-800"}`}>{action}</button>
         </div>
-        <div className="self-center px-3 py-6 md:pl-7">
-          <h2 id="result-title" className="text-3xl font-extrabold leading-tight tracking-tight">
-            {title} <em className={`font-medium ${ok ? "text-indigo-600" : "text-pink-700"}`}>{accent}</em>
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-500">{desc}</p>
-          <div className={`mt-6 flex items-center gap-2 rounded-full p-1.5 ${ok ? "bg-indigo-50" : "bg-pink-50"}`}>
-            <span className="min-w-0 flex-1 truncate pl-4 text-sm text-slate-500">{cityName(city, lang)}</span>
-            <button autoFocus onClick={onAction} className={`shrink-0 rounded-full px-5 py-3 text-sm font-bold text-white ${ok ? "bg-indigo-600" : "bg-pink-700"}`}>{action}</button>
-          </div>
-        </div>
-        <button onClick={onClose} aria-label={closeLabel} className="absolute right-5 top-5 h-9 w-9 rounded-full bg-indigo-50 text-indigo-700"><CloseIcon /></button>
+        <button onClick={onClose} aria-label={closeLabel} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-indigo-50 text-indigo-700"><CloseIcon /></button>
       </motion.div>
     </motion.div>
   );
