@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { moods, pinSvg, cityName, textOf } from "@/lib/data";
 import Logo from "./Logo";
@@ -14,6 +14,11 @@ const useEsc = (fn) => useEffect(() => {
   return () => removeEventListener("keydown", esc);
 }, [fn]);
 
+const LOCALES = { id: "id-ID", en: "en-GB", jp: "ja-JP", es: "es-ES" };
+const formatDate = (value, lang) => new Date(value).toLocaleDateString(LOCALES[lang], { day: "numeric", month: "short", year: "numeric" });
+const fallback = (e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/default-letter.svg"; };
+const ruled = { backgroundImage: "repeating-linear-gradient(transparent 0 27px,#e0e7ff 27px 28px)" };
+
 export function Sheet({ onClose, t, children }) {
   useEsc(onClose);
   return (
@@ -26,10 +31,18 @@ export function Sheet({ onClose, t, children }) {
   );
 }
 
-export function Letter({ list, index, t, lang, onStep, onClose }) {
+export function Letter({ list, index, t, lang, onStep, onClose, onRead, reading }) {
   const d = list[index];
   const [raw, setRaw] = useState(false);
-  useEsc(onClose);
+  const [long, setLong] = useState(false);
+  const body = useRef(null);
+  // Saat pop up baca terbuka, Esc hanya menutup pop up itu, bukan kartunya
+  useEsc(reading ? () => {} : onClose);
+  // Tombol "baca selengkapnya" hanya muncul kalau teksnya terpotong
+  useLayoutEffect(() => {
+    const el = body.current;
+    setLong(el.scrollHeight > el.clientHeight + 1);
+  }, [d.id, raw, lang]);
   const arrow = "h-8 w-10 rounded-full bg-white/15 text-xl leading-none hover:bg-white/30";
   return (
     <motion.article key={d.id} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="rounded-[1.75rem] bg-gradient-to-br from-indigo-500 to-indigo-900 p-2 text-white shadow-2xl ring-1 ring-white/30">
@@ -45,7 +58,8 @@ export function Letter({ list, index, t, lang, onStep, onClose }) {
         <div className="h-28 overflow-hidden rounded-2xl bg-indigo-100">
           <img src={d.photo} alt="" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = "/default-letter.svg"; }} />
         </div>
-        <p className="mt-2 max-h-[84px] overflow-y-auto whitespace-pre-wrap break-words text-sm leading-7" style={{ backgroundImage: "repeating-linear-gradient(transparent 0 27px,#e0e7ff 27px 28px)", backgroundAttachment: "local" }}>{raw ? d.text : textOf(d, lang)}</p>
+        <p ref={body} className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm leading-7" style={ruled}>{raw ? d.text : textOf(d, lang)}</p>
+        {long && <button onClick={() => onRead(d)} className="mt-1 text-xs font-semibold text-indigo-600 hover:underline">{t.more}</button>}
         <div className="mt-2 flex items-center justify-between gap-2 text-xs">
   <div className="flex items-center gap-2">
     {d.i18n && d.lang !== lang && (
@@ -53,15 +67,7 @@ export function Letter({ list, index, t, lang, onStep, onClose }) {
         {raw ? t.translated : t.original}
       </button>
     )}
-    {d.created_at && (
-      <span className="text-[11px] text-slate-400">
-        {new Date(d.created_at).toLocaleDateString("id-ID", {
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-        })}
-      </span>
-    )}
+    {d.created_at && <span className="text-[11px] text-slate-400">{formatDate(d.created_at, lang)}</span>}
   </div>
   <span className="truncate font-bold italic text-slate-600">{d.sender || t.anon}</span>
 </div>
@@ -93,16 +99,62 @@ export function About({ t, onWrite }) {
   );
 }
 
+export function ReadLetter({ letter: d, t, lang }) {
+  const [raw, setRaw] = useState(false);
+  return (
+    <div className="grid md:grid-cols-[2fr_3fr]">
+      <div className="flex min-w-0 flex-col gap-6 bg-gradient-to-br from-indigo-500 to-indigo-900 p-8 text-white">
+        <Logo />
+        <img src={d.photo} alt="" className="h-48 w-full rounded-3xl bg-indigo-100 object-cover md:h-64" onError={fallback} />
+        <div className="flex items-center gap-3">
+          <Pin mood={d.mood} />
+          <div className="min-w-0">
+            <h2 className="break-words text-3xl font-extrabold leading-tight">{cityName(d.city, lang)}</h2>
+            <p className="text-sm text-indigo-100">{t[d.mood]}</p>
+          </div>
+        </div>
+      </div>
+      <div className="flex min-w-0 flex-col p-8 md:pt-16">
+        <p className="whitespace-pre-wrap break-words leading-7 text-slate-700" style={ruled}>{raw ? d.text : textOf(d, lang)}</p>
+        <div className="mt-auto flex items-end justify-between gap-4 pt-8 text-sm">
+          <div>
+            {d.i18n && d.lang !== lang && <button className="mb-1 block font-semibold text-indigo-600" onClick={() => setRaw(!raw)}>{raw ? t.translated : t.original}</button>}
+            {d.created_at && <time dateTime={d.created_at} className="text-slate-400">{formatDate(d.created_at, lang)}</time>}
+          </div>
+          <span className="min-w-0 break-words text-right font-bold italic text-slate-600">{d.sender || t.anon}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Explore({ list, t, lang, onOpen }) {
   return (
-    <div className="p-6">
-      <h2 className="mb-4 text-2xl font-extrabold">{t.latest}</h2>
-      {list.length === 0 && <p>{t.notFound}</p>}
+    <div className="p-5 md:p-8">
+      <h2 className="mb-5 pr-12 text-2xl font-extrabold">{t.latest}</h2>
+      {list.length === 0 && <p className="text-sm text-slate-500">{t.notFound}</p>}
       <ul className="grid gap-3 md:grid-cols-2">
-        {list.map((l) => <li key={l.id}><button onClick={() => onOpen(l)} className="flex w-full gap-3 rounded-2xl border border-indigo-100 p-2 text-left transition hover:border-indigo-400">
-          <img src={l.photo} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />
-          
-        </button></li>)}
+        {list.map((l) => (
+          <li key={l.id} className="min-w-0">
+            <button onClick={() => onOpen(l)} className="flex h-full w-full gap-3 rounded-2xl border border-indigo-100 p-2.5 text-left transition hover:border-indigo-400 hover:bg-indigo-50/50">
+              <img src={l.photo} alt="" className="h-28 w-24 shrink-0 rounded-xl bg-indigo-100 object-cover" onError={fallback} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-1">
+                  <Pin mood={l.mood} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-extrabold leading-tight">{cityName(l.city, lang)}</span>
+                    <span className="block text-xs text-slate-500">{t[l.mood]}</span>
+                  </span>
+                </span>
+                <span className="mt-1.5 line-clamp-2 break-words text-sm text-slate-600">{textOf(l, lang)}</span>
+                <span className="mt-auto flex items-center justify-between gap-2 pt-2 text-[11px]">
+                  <span className="shrink-0 text-slate-400">{l.created_at && formatDate(l.created_at, lang)}</span>
+                  <span className="truncate font-bold italic text-slate-600">{l.sender || t.anon}</span>
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   );

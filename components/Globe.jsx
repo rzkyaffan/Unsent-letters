@@ -49,10 +49,10 @@ export default function GlobeView({ pins, focus, onSelect, popup, onReady }) {
         const facing = Math.sin(v.lat * rad) * Math.sin(focus.lat * rad) + Math.cos(v.lat * rad) * Math.cos(focus.lat * rad) * Math.cos((v.lng - focus.lng) * rad);
         const p = globe.current.getScreenCoords(focus.lat, focus.lng, 0.04);
         const r = box.current.getBoundingClientRect();
-        const clamp = (n, max) => Math.max(8, Math.min(n, max - 8));
+        const clamp = (n, max, min = 8) => Math.max(min, Math.min(n, max - 8));
         el.style.left = `${clamp(r.left + p.x - el.offsetWidth / 2, innerWidth - el.offsetWidth)}px`;
         const above = r.top + p.y - el.offsetHeight - 44;
-        el.style.top = `${clamp(above < 8 ? r.top + p.y + 16 : above, innerHeight - el.offsetHeight)}px`;
+        el.style.top = `${clamp(above < 8 ? r.top + p.y + 16 : above, innerHeight - el.offsetHeight, innerWidth < 768 ? 76 : 8)}px`;
         el.style.visibility = facing > 0.4 ? "visible" : "hidden";
       }
       frame = requestAnimationFrame(follow);

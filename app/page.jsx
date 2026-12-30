@@ -9,7 +9,7 @@ import Logo from "@/components/Logo";
 import CityInput, { findCities } from "@/components/CityInput";
 import { SearchIcon, CloseIcon } from "@/components/Icons";
 import Select from "@/components/Select";
-import { Sheet, Letter, WriteForm, About, Explore } from "@/components/Modals";
+import { Sheet, Letter, WriteForm, About, Explore, ReadLetter } from "@/components/Modals";
 
 const GlobeView = dynamic(() => import("@/components/Globe"), { ssr: false, loading: () => <div className="aspect-square" /> });
 const norm = (s) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -26,6 +26,15 @@ export default function Home() {
   const [view, setView] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const t = dict[lang];
+  const [scrolled, setScrolled] = useState(false);
+
+  // Navbar mobile diberi latar setelah halaman digulir
+  useEffect(() => {
+    const onScroll = () => setScrolled(scrollY > 8);
+    onScroll();
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => removeEventListener("scroll", onScroll);
+  }, []);
 
   // Jangan tertahan di skeleton kalau globe gagal dimuat
   useEffect(() => { const wait = setTimeout(() => setLoaded(true), 10000); return () => clearTimeout(wait); }, []);
@@ -107,6 +116,8 @@ export default function Home() {
     setLetters(all);
     setMood("");
     open(saved, all);
+    // Jeda sebentar supaya kartu baru sempat tampil sebelum pop up
+    setTimeout(() => alert(t.saved), 400);
   };
 
   const go = (type) => { close(); setMenu(false); setModal({ type }); };
@@ -119,7 +130,7 @@ export default function Home() {
   return (
     <main className="relative flex min-h-dvh flex-col overflow-x-clip md:block md:h-dvh md:min-h-[600px] md:overflow-hidden">
       {!loaded && <Skeleton />}
-      <nav className="relative z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-5 text-sm md:px-10">
+      <nav className={`sticky top-0 z-20 mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-4 text-sm transition-colors md:relative md:px-10 md:py-5 ${scrolled || menu ? "max-md:bg-indigo-900/90 max-md:shadow-lg max-md:backdrop-blur" : ""}`}>
         <Logo />
         <div className="hidden gap-6 md:flex">{links}</div>
         <div className="hidden md:block">{langs}</div>
@@ -131,6 +142,7 @@ export default function Home() {
         <div className="relative z-10 md:max-w-[34rem]">
           <h1 className="text-4xl font-extrabold leading-tight md:text-6xl">{t.title}</h1>
           <p className="mt-4 w-full leading-relaxed text-indigo-50">{t.sub}</p>
+          <p aria-live="polite" className="mt-5 text-sm">{miss ? t.notFound : t.hint}</p>
           <form onSubmit={search} className="mt-7 grid grid-cols-[1fr_auto] items-center rounded-3xl bg-white p-2 shadow-2xl shadow-indigo-950/30 sm:flex sm:rounded-full">
             <CityInput wrap="sm:flex-1" className={bare} lang={lang} placeholder={t.city} value={query}
               onText={(v) => { setQuery(v); setMiss(false); }} onPick={(c) => { setQuery(c.city); visit(c); }} />
@@ -141,19 +153,20 @@ export default function Home() {
             </button>
           </form>
           <button onClick={() => go("write")} className="mt-3 w-full rounded-full bg-indigo-600 py-4 text-sm font-semibold shadow-xl md:hidden">{t.write}</button>
-          <p aria-live="polite" className="mt-3 text-sm">{miss ? t.notFound : t.hint}</p>
         </div>
       </section>
 
       <div className="order-1 mx-auto -mt-4 w-full max-w-[440px] md:max-w-none md:absolute md:right-[-18vh] md:top-1/2 md:ml-0 md:mt-0 md:w-[min(120vh,70vw)] md:-translate-y-1/2">
         <GlobeView onReady={() => setLoaded(true)} pins={pins} focus={focus} onSelect={(p) => open(p)}
-          popup={view && <Letter lang={lang} list={view.list} index={view.index} t={t} onStep={step} onClose={close} />} />
+          popup={view && <Letter lang={lang} list={view.list} index={view.index} t={t} onStep={step} onClose={close}
+            reading={modal?.type === "read"} onRead={(letter) => setModal({ type: "read", letter })} />} />
       </div>
 
       <AnimatePresence>
         {modal && (
           <Sheet key={modal.type} t={t} onClose={() => setModal(null)}>
             {modal.type === "write" && <WriteForm t={t} lang={lang} onSave={save} />}
+            {modal.type === "read" && <ReadLetter letter={modal.letter} t={t} lang={lang} />}
             {modal.type === "about" && <About t={t} onWrite={() => go("write")} />}
             {modal.type === "explore" && <Explore list={shown.slice(0, 10)} t={t} lang={lang} onOpen={(l) => open(l)} />}
           </Sheet>
